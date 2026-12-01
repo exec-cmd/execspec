@@ -1,106 +1,68 @@
 package spec
 
-// Placeholders: {{num}}, {{title}}, {{includes}}.
-// Every [?: …] marker stops `xspec done` until someone answers it.
-
 const specStub = `# %s
 
-<!-- Project brief. Fill every section with a few lines; the agent drafts it from the repository and asks you a few questions. -->
+<!-- Constitution: keep it under ~30 lines. The agent drafts it from the repo, asks 2-3 questions, and writes only on your yes. -->
 
-## Context
-<!-- What the project is and why it exists. -->
+## Goal
+<!-- What this project does and why it exists (1-2 lines). -->
 
-## Audience
-<!-- Who uses it. -->
-
-## Principles
-<!-- One line each: the rules every change follows. -->
-
-## Design
-<!-- How it is built in a few lines, or a link to the design doc. -->
-
-## Stack
-<!-- Part | Choice | Owner knows it (yes or no); the agent explains the parts you do not know. -->
+## Always
+<!-- Rules every change must follow. -->
 
 ## Ask first
-The agent stops and asks before it does any of these:
 - add a dependency
-- change a file format or a public interface
+- change a file format or public interface
 - migrate or delete data
-- touch secrets, CI or release configuration
+- touch secrets, CI, or release configuration
+
+## Never
+<!-- Hard boundaries and forbidden patterns. -->
+
+## Stack
+| Part | Choice | Owner knows |
+| --- | --- | --- |
+
+## Glossary
+<!-- Project terms and slang: **term** - meaning -->
 `
 
-const glossaryStub = `# Glossary
+const systemStub = `# System: %s
 
-Project slang, one line per term: **term** - meaning (where it came up)
+<!-- Living spec (1-2 screens): how the program works, key flows, invariants. Updated by the agent when closing updates. -->
+
+## Overview
+<!-- High-level purpose and entry points. -->
+
+## How it works
+<!-- Core runtime flows and state transitions. -->
+
+## Invariants
+<!-- Behavioral guarantees that must always hold. -->
+
+## Boundaries
+<!-- Explicit limits, non-goals, external interfaces. -->
 `
 
-var templates = map[string]string{
-	"change": `status: open
-# {{num}} {{title}}
+const historyStub = `# History
 
+Completed updates, newest first.
+`
+
+const ideaTemplate = `kind: {{kind}}
+# {{title}}
+
+## Context
+
+## Details
+`
+
+const updateTemplate = `# {{num}} {{title}}
+{{ideas}}
 ## Goal
-[?: what changes, and for whom]
 
-## Tasks
-- [ ] T1 [?: task]
+## Plan
+- [ ] 
 
-Verify: [?: a command that must pass before done, e.g. go test ./...; or delete this line]
-`,
-
-	"change/bug": `status: open
-# {{num}} {{title}}
-
-## Current behavior
-- WHEN [?: condition] THEN the system [?: wrong behavior]
-
-## Expected behavior
-- WHEN [?: condition] THEN the system SHALL [?: correct behavior]
-
-## Unchanged behavior
-- WHEN [?: condition] THEN the system SHALL CONTINUE TO [?: behavior that must not break]
-
-## Tasks
-- [ ] T1 regression test reproduces the bug
-- [ ] T2 [?: fix]
-
-Verify: [?: a command that must pass before done, e.g. go test ./...; or delete this line]
-`,
-
-	"update": `status: open
-# {{num}} {{title}}
-
-## Goal
-[?: why this batch, and what the user gets]
-
-## Includes
-{{includes}}
-## Parts
-
-### P1 [?: part name]
-[?: why this part]
-
-## Tasks
-- [ ] T1 [?: task]
-
-Verify: [?: a command that must pass before done, e.g. go test ./...; or delete this line]
-`,
-
-	"analysis": `# {{title}}
-
-## Question
-
-## Sources
-
-## Findings
-
-## Verdict
-`,
-
-	"note": `# {{title}}
-`,
-
-	// design.md beside update.md, with --dir.
-	"design": `# Design: {{title}}
-`,
-}
+Verify: 
+`

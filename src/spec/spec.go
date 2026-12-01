@@ -1,5 +1,5 @@
-// Package spec reads and changes the spec/ directory: layout, numbered items,
-// statuses, the archive and check rules. It knows nothing about the CLI.
+// Package spec reads and manages the spec/ directory: layout, constitution,
+// system spec, ideas, updates, history, and archive. It knows nothing about the CLI.
 package spec
 
 import (
@@ -12,45 +12,21 @@ import (
 )
 
 const (
-	Dir     = "spec"
-	Archive = "archive"
+	Dir         = "spec"
+	Archive     = "archive"
+	IdeasDir    = "ideas"
+	UpdatesDir  = "updates"
+	SpecFile    = "SPEC.md"
+	SystemFile  = "SYSTEM.md"
+	HistoryFile = "HISTORY.md"
 )
 
-// Type is a kind of spec file. Status types are numbered and go through
-// open → done; the others are free files named by slug.
-type Type struct {
-	Name   string
-	Folder string
-	Status bool
-}
-
-var Types = []Type{
-	{"change", "changes", true},
-	{"update", "updates", true},
-	{"note", "notes", false},
-	{"analysis", "analysis", false},
-}
-
-// Folders created by Init besides the type folders.
-var extraFolders = []string{"personal", Archive}
-
-// removed lists the v0.4 types and where their work goes now.
-var removed = map[string]bool{"feature": true, "issue": true, "fix": true, "plan": true}
-
-func TypeByName(name string) (Type, error) {
-	if removed[name] {
-		return Type{}, fmt.Errorf("%q is gone: use `change` for one piece of work (--bug for a bug) or `update` for a batch", name)
-	}
-	for _, t := range Types {
-		if t.Name == name {
-			return t, nil
-		}
-	}
-	names := make([]string, len(Types))
-	for i, t := range Types {
-		names[i] = t.Name
-	}
-	return Type{}, fmt.Errorf("unknown type %q, available: %s", name, strings.Join(names, ", "))
+// folders created by Init under spec/.
+var layoutFolders = []string{
+	IdeasDir,
+	UpdatesDir,
+	filepath.Join(Archive, IdeasDir),
+	filepath.Join(Archive, UpdatesDir),
 }
 
 // ProjectRoot is the git top-level of dir, or dir itself outside git.
@@ -74,15 +50,11 @@ func FindRoot(dir string) (string, error) {
 	}
 }
 
-// Init creates the layout and the SPEC.md stub under root and makes git ignore
-// spec/. Existing files are kept, so it is safe to run twice.
+// Init creates the spec/ directory layout and stub files under root and ensures
+// git ignores spec/. Existing files are preserved, so running it again is safe.
 func Init(root string) ([]string, error) {
 	var created []string
-	folders := extraFolders
-	for _, t := range Types {
-		folders = append(folders, t.Folder)
-	}
-	for _, f := range folders {
+	for _, f := range layoutFolders {
 		p := filepath.Join(root, Dir, f)
 		if _, err := os.Stat(p); err == nil {
 			continue
@@ -93,26 +65,24 @@ func Init(root string) ([]string, error) {
 		created = append(created, p)
 	}
 
-	stubs := map[string]string{
-		"SPEC.md":           fmt.Sprintf(specStub, filepath.Base(root)),
-		"notes/glossary.md": glossaryStub,
+	name := filepath.Base(root)
+	stubs := []struct {
+		rel  string
+		body string
+	}{
+		{SpecFile, fmt.Sprintf(specStub, name)},
+		{SystemFile, fmt.Sprintf(systemStub, name)},
+		{HistoryFile, historyStub},
 	}
-	for name, body := range stubs {
-		p := filepath.Join(root, Dir, name)
+	for _, s := range stubs {
+		p := filepath.Join(root, Dir, s.rel)
 		if _, err := os.Stat(p); err == nil {
 			continue
 		}
-		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+		if err := os.WriteFile(p, []byte(s.body), 0o644); err != nil {
 			return created, err
 		}
 		created = append(created, p)
-	}
-
-	if _, err := os.Stat(filepath.Join(root, Dir, RoadmapFile)); os.IsNotExist(err) {
-		created = append(created, filepath.Join(root, Dir, RoadmapFile))
-	}
-	if err := WriteRoadmap(root); err != nil {
-		return created, err
 	}
 
 	added, err := ensureIgnored(root)

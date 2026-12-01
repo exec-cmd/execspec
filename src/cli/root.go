@@ -8,14 +8,15 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// version is set at build time: -ldflags "-X github.com/exec-cmd/execspec/src/cli.version=v0.3.0".
+// version is set at build time: -ldflags "-X github.com/exec-cmd/execspec/src/cli.version=v0.6.0".
 var version = "dev"
 
 var rootCmd = &cobra.Command{
 	Use:   "xspec",
 	Short: "Spec-driven development in a private spec/ directory",
-	Long: "xspec keeps intent in a private, git-ignored spec/ directory: numbered changes\n" +
-		"and updates that people and AI agents share as plain Markdown.",
+	Long: "xspec manages a private, git-ignored spec/ directory for AI-assisted\n" +
+		"spec-driven development: constitution (SPEC.md), living system spec (SYSTEM.md),\n" +
+		"ideas, numbered updates, history, and archive.",
 	SilenceUsage: true,
 	Version:      version,
 }
