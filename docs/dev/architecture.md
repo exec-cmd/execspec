@@ -5,55 +5,52 @@
 | Package | Role |
 | --- | --- |
 | `src/xspec` | `main`: calls `cli.Execute`. |
-| `src/cli` | Cobra commands, flags, the terminal pick list for `new update`, output. No file logic. |
-| `src/spec` | Everything about `spec/`: layout and `Init` (spec.go), item scan and parse, numbering, `New`, `Done` (item.go), templates (templates.go), `Check` (check.go), `Roadmap`, `Next`, `Questions`, `Context` (view.go). No Cobra, no printing. |
-| `src/skill` | The agent skill (source of truth) embedded with `go:embed`, and `Install`. |
+| `src/cli` | Cobra commands (`init`, `new`, `status`, `done`, `install`), flags, and terminal output. No file logic. |
+| `src/spec` | Layout & `Init` (`spec.go`), templates (`templates.go`), idea/update scanning, creation & `Done` (`item.go`), status inspection & formatting (`status.go`). No Cobra, no printing. |
+| `src/skill` | The embedded agent skill (`SKILL.md` and `references/`) via `go:embed`, plus `Install`. |
 
-## Items
+## Spec Model & Scanning
 
-`spec.Scan` reads the status-type folders (`changes`, `updates`) under `spec/` and `spec/archive/`. An entry counts when its name matches `NNN-slug.md` (a file) or `NNN-slug` (a folder whose main file is `<type>.md`). Everything else is ignored.
+`spec/` contains six top-level concepts: `SPEC.md`, `SYSTEM.md`, `HISTORY.md`, `ideas/`, `updates/`, and `archive/`.
 
-Parsing is line-based (`Item.parse`):
+- **Ideas** (`ScanIdeas`): reads `spec/ideas/*.md` and `spec/archive/ideas/*.md`, sorted by `Slug`. Parses optional `kind: idea|bug|drift` (defaults to `idea`), optional `dropped:` line, and first `# ` heading as `Title` (falling back to `Slug`).
+- **Updates** (`ScanUpdates`): reads `spec/updates/NNN-<slug>.md` and `spec/archive/updates/NNN-<slug>.md`, sorted by `Num`. Parsing is intentionally lenient and ignores fenced code blocks:
+  - First `# ` heading (stripping optional `NNN` prefix) -> `Title`
+  - Case-insensitive `Ideas:` lines -> deduplicated `Ideas` slice (normalizes optional `ideas/` prefix and `.md` suffix)
+  - `- [ ]` / `- [x]` lines -> `Done` and `Total` task counts
+  - Non-empty `Verify: <cmd>` lines -> `Verify` commands
 
-| What | Rule |
-| --- | --- |
-| status | line 1 `status: open` or `status: done`; `Item.Started` is an open item with a checked task |
-| change | line 2 `Change: <what> <YYYY-MM-DD>`; the date is optional (v0.2 wrote none) |
-| title | first `# ` heading, number prefix removed |
-| markers | `[?:…]` with line numbers, outside code spans and fenced blocks |
-| verify | `Verify: <command>` lines |
-| includes | `- [ ] NNN change: …`; not counted as tasks |
-| tasks | every other `- [ ]` / `- [x]` line |
-| requirements | `- R<n>:` lines, checked against `R<n>` mentions in task lines |
+## Numbering & Uniqueness
 
-## Numbering
+- **Ideas** are unnumbered (`<slug>.md`) and must be unique across both `spec/ideas/` and `spec/archive/ideas/`.
+- **Updates** are numbered sequentially (`001`, `002`, ...) from `max(Num)` across active and archived updates + 1.
 
-The next number is the highest number in `Scan` + 1, so archived items count and numbers are never reused. Numbers are zero-padded to three digits and grow past 999 without change.
+## Done & History
 
-## done
+`Done(root, ref, opt)` resolves `ref` against active updates (number, `NNN-slug`, slug, or `update:<ref>`) and active ideas (slug or `idea:<slug>`).
 
-`Done` resolves the ref (number or slug), then builds a *group*: the item plus every active item its Includes lines name. Validation runs over the whole group before any file is written. There is no approval step and no content hash: the stops are open `[?: …]` markers (answered by the owner in chat) and the Ask first section of `SPEC.md` (read by the skill).
+- **Closing an update**:
+  - Does not block on unchecked task checkboxes.
+  - Runs each distinct non-empty `Verify:` command through `opt.Run` (defaults to `Shell(root)`) unless `opt.NoVerify` is true.
+  - Moves the update to `spec/archive/updates/`.
+  - Moves every active idea referenced in `Ideas:` to `spec/archive/ideas/` (gracefully skipping missing or already archived ideas).
+  - Prepends a reverse-chronological entry to `spec/HISTORY.md` (with date, ID, title, optional short git HEAD, closed idea slugs, and `--summary`).
+- **Closing an idea**:
+  - Optionally prepends `dropped: YYYY-MM-DD` when `opt.Drop` is true.
+  - Moves the idea file to `spec/archive/ideas/`. Does not append to `spec/HISTORY.md`.
 
-`Done` needs all boxes checked and no markers; then runs each distinct Verify command through `DoneOptions.Run` (the CLI passes `Shell`, tests pass a stub), appends the `--decision` line to `notes/decisions.md` (`appendDecision`), ticks the Includes boxes, rewrites status and Change, and renames each member into `spec/archive/<type folder>/`.
+## Status
 
-Progress is derived, not stored: `Roadmap` puts an open item with a checked task under Now, `Next` names its first unchecked task, and `Check` reports a started item that still has markers.
-
-Every mutating operation ends with `WriteRoadmap`. `Roadmap` lists an item under its parent when an item on the same side of the archive includes it.
+`Status(root, includeArchived)` determines `SPEC.md` readiness (non-comment content under `## Goal`), `SYSTEM.md` readiness (non-comment content under `## Overview` or `## How it works`), counts entries in `HISTORY.md`, and lists active (and optionally archived) updates and ideas.
 
 ## Git
 
-The CLI shells out to `git` only for three reads: `rev-parse --show-toplevel` (project root), `check-ignore -q spec/` (ignored or not), and `rev-parse --short HEAD` (Change line). Outside git, init checks `.gitignore` lines instead, and `check` skips the ignore rule.
+`src/spec` invokes `git` only for read-only metadata: `rev-parse --show-toplevel` (project root), `check-ignore -q spec/` (ignore check), and `rev-parse --short HEAD` (history entry). Outside git, `Init` falls back to `.gitignore` line checks.
 
 ## Skill
 
-`src/skill/SKILL.md` and `src/skill/references/` are the skill as shipped. Edit them there; `xspec install` copies the embedded version. Keep the skill and `src/spec/templates.go` in step: the skill describes the same format the CLI writes. Maintainer-only files stay out of `src/skill/`, because `go:embed` ships the whole `references/` folder; the acceptance scenarios live in `docs/dev/skill-acceptance.md`.
-
-`references/polish.md` holds the improve and digest rules for every spec file. The digest is never stored: a stored summary goes stale beside the item, and a file named like an item would be scanned as one (`nameRe`).
-
-## Version
-
-`cli.version` is set with `-ldflags -X` by the Makefile (`git describe`) and the release workflow (the tag); a plain `go build` reports `dev`.
+`src/skill/SKILL.md` and `src/skill/references/` are embedded via `go:embed` and installed by `xspec install`. Keep `src/spec/templates.go`, `src/skill/`, and `docs/user/workflow.md` aligned whenever the `spec/` format changes. Maintainer-only docs live in `docs/dev/` so they are never bundled into the skill.
 
 ## Tests
 
-`src/spec/spec_test.go` runs every operation in `t.TempDir()`, outside git.
+`src/spec/spec_test.go` exercises `Init`, `Slugify`, `NewIdea`, `NewUpdate`, `Done` (updates, ideas, `Verify`, `--no-verify`, `--drop`, ambiguity, `HISTORY.md`), and `Status` in isolated `t.TempDir()` directories.
