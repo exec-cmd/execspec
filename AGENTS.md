@@ -9,7 +9,7 @@
 - `src/spec/`: layout, templates, idea/update scanning and creation, `Done`, `Status`; independent of Cobra.
 - `src/spec/spec_test.go`: tests in temp directories.
 - `src/skill/`: the agent skill (source of truth) and its installer.
-- `assets/`: project logo (`logo.svg`).
+- `assets/`: project logo (`logo.png`) and screenshots.
 - `docs/user/`: usage and workflow for users. `docs/dev/`: internals; read `docs/dev/architecture.md` before changing `src/spec`.
 - `.github/workflows/`: CI verification and tagged cross-platform releases.
 - `Makefile`: fmt, vet, test, build.
