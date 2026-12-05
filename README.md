@@ -1,6 +1,6 @@
 <div align="center">
-  <h1>execspec</h1>
   <img src="assets/logo.png" alt="execspec logo" width="128" />
+  <h1>execspec</h1>
   <p>Lightweight spec-driven development for AI coding agents.</p>
 
   <p>
@@ -33,9 +33,13 @@ AI coding sessions break down once a repo grows: agents lose constraints after c
 
 ## Screenshots
 
-![xspec workflow](assets/screenshots/workflow.png)
+<p align="center">
+  <img src="assets/screenshots/workflow.png" alt="xspec workflow" width="820" />
+</p>
 
-![xspec help](assets/screenshots/help.png)
+<p align="center">
+  <img src="assets/screenshots/help.png" alt="xspec help" width="820" />
+</p>
 
 ## Install
 
@@ -55,18 +59,19 @@ The installer downloads `xspec` for your platform and asks whether to install th
 
 ### Other methods
 
-**Go:**
+**GitHub Releases:** download a prebuilt binary from [Releases](https://github.com/exec-cmd/execspec/releases).
+
+**Go install:**
 
 ```sh
 go install github.com/exec-cmd/execspec/src/xspec@latest
 ```
 
-**GitHub Releases:** download a prebuilt binary from [Releases](https://github.com/exec-cmd/execspec/releases).
-
 **Build from source:**
 
 ```sh
-git clone https://github.com/exec-cmd/execspec && cd execspec
+git clone https://github.com/exec-cmd/execspec.git
+cd execspec
 make build        # -> build/bin/xspec
 ```
 

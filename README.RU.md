@@ -1,6 +1,6 @@
 <div align="center">
-  <h1>execspec</h1>
   <img src="assets/logo.png" alt="execspec logo" width="128" />
+  <h1>execspec</h1>
   <p>Лёгкий spec-driven подход для разработки с ИИ-агентами.</p>
 
   <p>
@@ -33,9 +33,13 @@
 
 ## Скриншоты
 
-![Рабочий процесс xspec](assets/screenshots/workflow.png)
+<p align="center">
+  <img src="assets/screenshots/workflow.png" alt="Рабочий процесс xspec" width="820" />
+</p>
 
-![Справка xspec](assets/screenshots/help.png)
+<p align="center">
+  <img src="assets/screenshots/help.png" alt="Справка xspec" width="820" />
+</p>
 
 ## Установка
 
@@ -55,18 +59,19 @@ irm https://raw.githubusercontent.com/exec-cmd/execspec/main/install.ps1 | iex
 
 ### Другие способы
 
-**Go:**
+**GitHub Releases:** скачайте готовый бинарник из [Releases](https://github.com/exec-cmd/execspec/releases).
+
+**go install:**
 
 ```sh
 go install github.com/exec-cmd/execspec/src/xspec@latest
 ```
 
-**GitHub Releases:** скачайте готовый бинарник из [Releases](https://github.com/exec-cmd/execspec/releases).
-
 **Сборка из исходников:**
 
 ```sh
-git clone https://github.com/exec-cmd/execspec && cd execspec
+git clone https://github.com/exec-cmd/execspec.git
+cd execspec
 make build        # -> build/bin/xspec
 ```
 
