@@ -1,15 +1,17 @@
-// Package skill embeds the execspec agent skill and installs it.
+// Package skill embeds the execspec agent skills and installs them.
 package skill
 
 import (
 	"embed"
 	"fmt"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 )
 
-//go:embed SKILL.md references
+//go:embed skills
 var files embed.FS
 
 // Scope values supported by Install and TargetDir.
@@ -18,7 +20,14 @@ const (
 	ScopeGlobal  = "global"
 )
 
-// Agent describes an AI coding agent and where it looks for skills.
+// SkillNames lists the bundled skills installed together in display order.
+var SkillNames = []string{
+	"execspec",
+	"execspec-interview",
+	"execspec-sync",
+}
+
+// Agent describes an AI coding agent and the root directory where it looks for skills.
 type Agent struct {
 	Name       string
 	ProjectDir string
@@ -29,18 +38,18 @@ type Agent struct {
 var Agents = []Agent{
 	{
 		Name:       "claude",
-		ProjectDir: ".claude/skills/execspec",
-		GlobalDir:  ".claude/skills/execspec",
+		ProjectDir: ".claude/skills",
+		GlobalDir:  ".claude/skills",
 	},
 	{
 		Name:       "agents",
-		ProjectDir: ".agents/skills/execspec",
-		GlobalDir:  ".agents/skills/execspec",
+		ProjectDir: ".agents/skills",
+		GlobalDir:  ".agents/skills",
 	},
 	{
 		Name:       "antigravity",
-		ProjectDir: ".agents/skills/execspec",
-		GlobalDir:  ".gemini/config/skills/execspec",
+		ProjectDir: ".agents/skills",
+		GlobalDir:  ".gemini/config/skills",
 	},
 }
 
@@ -63,7 +72,7 @@ func findAgent(name string) (Agent, bool) {
 	return Agent{}, false
 }
 
-// TargetDir returns the relative skill path for agentName in scope ("project" or "global").
+// TargetDir returns the relative skills root path for agentName in scope ("project" or "global").
 func TargetDir(agentName, scope string) (string, error) {
 	a, ok := findAgent(agentName)
 	if !ok {
@@ -79,39 +88,53 @@ func TargetDir(agentName, scope string) (string, error) {
 	}
 }
 
-// Install writes the embedded skill for the selected agents under base in scope.
+type installTarget struct {
+	skillName string
+	dir       string
+}
+
+// Install writes all embedded skills for the selected agents under base in scope.
 // Passing an empty slice or "all" selects every supported agent.
-// Resolved paths are deduplicated, and without force it refuses before writing
-// anything if any target directory already exists.
+// Resolved root paths are deduplicated, and without force it refuses before writing
+// anything if any target skill directory already exists.
 func Install(base, scope string, agents []string, force bool) ([]string, error) {
 	selected := expandAgents(agents)
-	var dirs []string
-	seen := map[string]bool{}
+	var targets []installTarget
+	seenRoots := map[string]bool{}
 	for _, name := range selected {
-		relDir, err := TargetDir(name, scope)
+		relRoot, err := TargetDir(name, scope)
 		if err != nil {
 			return nil, err
 		}
-		dir := filepath.Join(base, relDir)
-		if seen[dir] {
+		rootDir := filepath.Join(base, relRoot)
+		if seenRoots[rootDir] {
 			continue
 		}
-		seen[dir] = true
-		if _, err := os.Stat(dir); err == nil && !force {
-			return nil, fmt.Errorf("%s already exists; use --force to replace it", dir)
+		seenRoots[rootDir] = true
+		for _, sk := range SkillNames {
+			dir := filepath.Join(rootDir, sk)
+			if _, err := os.Stat(dir); err == nil && !force {
+				return nil, fmt.Errorf("%s already exists; use --force to replace it", dir)
+			}
+			targets = append(targets, installTarget{skillName: sk, dir: dir})
 		}
-		dirs = append(dirs, dir)
 	}
 
-	for _, dir := range dirs {
-		if err := os.RemoveAll(dir); err != nil {
+	installed := make([]string, 0, len(targets))
+	for _, t := range targets {
+		sub, err := fs.Sub(files, path.Join("skills", t.skillName))
+		if err != nil {
 			return nil, err
 		}
-		if err := os.CopyFS(dir, files); err != nil {
+		if err := os.RemoveAll(t.dir); err != nil {
 			return nil, err
 		}
+		if err := os.CopyFS(t.dir, sub); err != nil {
+			return nil, err
+		}
+		installed = append(installed, t.dir)
 	}
-	return dirs, nil
+	return installed, nil
 }
 
 func expandAgents(agents []string) []string {

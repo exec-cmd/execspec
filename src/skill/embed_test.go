@@ -15,12 +15,27 @@ func TestInstallSingleAgentGlobal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := filepath.Join(base, ".gemini/config/skills/execspec")
-	if len(dirs) != 1 || dirs[0] != want {
-		t.Fatalf("got %v, want [%s]", dirs, want)
+	if len(dirs) != len(skill.SkillNames) {
+		t.Fatalf("got %d dirs (%v), want %d", len(dirs), dirs, len(skill.SkillNames))
 	}
-	if _, err := os.Stat(filepath.Join(want, "SKILL.md")); err != nil {
-		t.Fatalf("expected SKILL.md at %s: %v", want, err)
+
+	root := filepath.Join(base, ".gemini/config/skills")
+	expectedFiles := []string{
+		"execspec/SKILL.md",
+		"execspec/references/ideas.md",
+		"execspec-interview/SKILL.md",
+		"execspec-interview/references/dev-engineering.md",
+		"execspec-interview/references/dev-vibecoding.md",
+		"execspec-interview/references/product-design.md",
+		"execspec-interview/references/research-ops.md",
+		"execspec-sync/SKILL.md",
+		"execspec-sync/references/project-to-spec.md",
+		"execspec-sync/references/spec-to-project.md",
+	}
+	for _, rel := range expectedFiles {
+		if _, err := os.Stat(filepath.Join(root, rel)); err != nil {
+			t.Errorf("expected installed file %s: %v", rel, err)
+		}
 	}
 
 	base2 := t.TempDir()
@@ -28,9 +43,9 @@ func TestInstallSingleAgentGlobal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want2 := filepath.Join(base2, ".claude/skills/execspec")
-	if len(dirs2) != 1 || dirs2[0] != want2 {
-		t.Fatalf("got %v, want [%s]", dirs2, want2)
+	wantFirst := filepath.Join(base2, ".claude/skills/execspec")
+	if len(dirs2) != len(skill.SkillNames) || dirs2[0] != wantFirst {
+		t.Fatalf("got %v, want %d dirs starting with %s", dirs2, len(skill.SkillNames), wantFirst)
 	}
 }
 
@@ -41,9 +56,10 @@ func TestInstallAllProjectDeduplicates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// claude -> .claude/skills/execspec, agents & antigravity -> .agents/skills/execspec
-	if len(dirs) != 2 {
-		t.Fatalf("expected 2 deduplicated directories, got %d: %v", len(dirs), dirs)
+	// claude -> .claude/skills, agents & antigravity -> .agents/skills (2 roots * 3 skills = 6).
+	wantCount := 2 * len(skill.SkillNames)
+	if len(dirs) != wantCount {
+		t.Fatalf("expected %d deduplicated directories, got %d: %v", wantCount, len(dirs), dirs)
 	}
 	for _, d := range dirs {
 		if _, err := os.Stat(filepath.Join(d, "SKILL.md")); err != nil {
@@ -59,15 +75,21 @@ func TestInstallUnknownAgent(t *testing.T) {
 	}
 }
 
-func TestInstallForce(t *testing.T) {
+func TestInstallForceAndAtomicRefusal(t *testing.T) {
 	base := t.TempDir()
 
-	if _, err := skill.Install(base, skill.ScopeGlobal, []string{"antigravity"}, false); err != nil {
+	// Pre-create one of the 3 skill dirs; without --force, Install must refuse before writing others.
+	existing := filepath.Join(base, ".gemini/config/skills/execspec-sync")
+	if err := os.MkdirAll(existing, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := skill.Install(base, skill.ScopeGlobal, []string{"antigravity"}, false); err == nil {
-		t.Fatal("expected error when target already exists without --force")
+		t.Fatal("expected error when any target skill dir exists without --force")
 	}
+	if _, err := os.Stat(filepath.Join(base, ".gemini/config/skills/execspec")); !os.IsNotExist(err) {
+		t.Fatal("expected atomic refusal without partial install")
+	}
+
 	if _, err := skill.Install(base, skill.ScopeGlobal, []string{"antigravity"}, true); err != nil {
 		t.Fatalf("expected --force to overwrite existing target: %v", err)
 	}
