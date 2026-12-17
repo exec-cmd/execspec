@@ -12,7 +12,7 @@ var statusAll bool
 var statusCmd = &cobra.Command{
 	Use:   "status",
 	Short: "Show a compact summary of spec/",
-	Long:  "Show the state of SPEC.md, SYSTEM.md, active updates, open ideas, and history count.",
+	Long:  "Show the state of SYSTEM.md or system/, active config, and open ideas (with kind and raw/ready status).",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		root, err := specRoot()
@@ -29,6 +29,6 @@ var statusCmd = &cobra.Command{
 }
 
 func init() {
-	statusCmd.Flags().BoolVar(&statusAll, "all", false, "include archived updates and ideas")
+	statusCmd.Flags().BoolVar(&statusAll, "all", false, "include archived ideas")
 	rootCmd.AddCommand(statusCmd)
 }

@@ -20,9 +20,9 @@ var (
 
 var installCmd = &cobra.Command{
 	Use:   "install project|global",
-	Short: "Install the execspec agent skill",
-	Long: "Install the execspec agent skill for one or more coding agents\n" +
-		"under the project (git top-level) or your home directory (global).\n\n" +
+	Short: "Install the execspec agent skills",
+	Long: "Install the execspec agent skills (execspec, execspec-interview, execspec-sync)\n" +
+		"for one or more coding agents under the project (git top-level) or your home directory (global).\n\n" +
 		"Supported agents: claude, agents, antigravity, or all.\n" +
 		"When --agent is omitted in an interactive terminal, prompts you to choose.",
 	Example: "  xspec install global\n" +
@@ -71,7 +71,7 @@ func isInteractiveStdin() bool {
 }
 
 func promptAgents(base, scope string) ([]string, error) {
-	fmt.Println("Select agents to install the execspec skill:")
+	fmt.Println("Select agents to install the execspec skills:")
 	for i, a := range skill.Agents {
 		relDir, _ := skill.TargetDir(a.Name, scope)
 		fmt.Printf("  %d) %-12s %s\n", i+1, a.Name, rel(filepath.Join(base, relDir)))
@@ -108,7 +108,7 @@ func promptAgents(base, scope string) ([]string, error) {
 
 func init() {
 	installCmd.Flags().StringSliceVarP(&installAgents, "agent", "a", nil, "agents to install for: claude, agents, antigravity, or all")
-	installCmd.Flags().BoolVar(&installForce, "force", false, "replace an existing skill directory")
+	installCmd.Flags().BoolVar(&installForce, "force", false, "replace existing skill directories")
 
 	rootCmd.AddCommand(installCmd)
 }

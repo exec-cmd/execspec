@@ -1,5 +1,5 @@
-// Package spec reads and manages the spec/ directory: layout, constitution,
-// system spec, ideas, updates, history, and archive. It knows nothing about the CLI.
+// Package spec reads and manages the spec/ directory: layout, system spec
+// (SYSTEM.md or system/), ideas, archive, and configuration. It knows nothing about the CLI.
 package spec
 
 import (
@@ -12,21 +12,19 @@ import (
 )
 
 const (
-	Dir         = "spec"
-	Archive     = "archive"
-	IdeasDir    = "ideas"
-	UpdatesDir  = "updates"
-	SpecFile    = "SPEC.md"
-	SystemFile  = "SYSTEM.md"
-	HistoryFile = "HISTORY.md"
+	Dir             = "spec"
+	Archive         = "archive"
+	IdeasDir        = "ideas"
+	SystemFile      = "SYSTEM.md"
+	SystemDir       = "system"
+	SystemIndexFile = "INDEX.md"
+	ConfigFile      = "config.yaml"
 )
 
 // folders created by Init under spec/.
 var layoutFolders = []string{
 	IdeasDir,
-	UpdatesDir,
-	filepath.Join(Archive, IdeasDir),
-	filepath.Join(Archive, UpdatesDir),
+	Archive,
 }
 
 // ProjectRoot is the git top-level of dir, or dir itself outside git.
@@ -50,8 +48,8 @@ func FindRoot(dir string) (string, error) {
 	}
 }
 
-// Init creates the spec/ directory layout and stub files under root and ensures
-// git ignores spec/. Existing files are preserved, so running it again is safe.
+// Init creates the spec/ directory layout and SYSTEM.md stub under root and ensures
+// git ignores spec/. Existing files and system/ directories are preserved.
 func Init(root string) ([]string, error) {
 	var created []string
 	for _, f := range layoutFolders {
@@ -65,24 +63,17 @@ func Init(root string) ([]string, error) {
 		created = append(created, p)
 	}
 
-	name := filepath.Base(root)
-	stubs := []struct {
-		rel  string
-		body string
-	}{
-		{SpecFile, fmt.Sprintf(specStub, name)},
-		{SystemFile, fmt.Sprintf(systemStub, name)},
-		{HistoryFile, historyStub},
-	}
-	for _, s := range stubs {
-		p := filepath.Join(root, Dir, s.rel)
-		if _, err := os.Stat(p); err == nil {
-			continue
-		}
-		if err := os.WriteFile(p, []byte(s.body), 0o644); err != nil {
+	sysFile := filepath.Join(root, Dir, SystemFile)
+	sysDir := filepath.Join(root, Dir, SystemDir)
+	_, fileErr := os.Stat(sysFile)
+	_, dirErr := os.Stat(sysDir)
+	if os.IsNotExist(fileErr) && os.IsNotExist(dirErr) {
+		name := filepath.Base(root)
+		body := fmt.Sprintf(systemStub, name)
+		if err := os.WriteFile(sysFile, []byte(body), 0o644); err != nil {
 			return created, err
 		}
-		created = append(created, p)
+		created = append(created, sysFile)
 	}
 
 	added, err := ensureIgnored(root)
