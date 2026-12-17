@@ -23,13 +23,14 @@
 > [!WARNING]
 > Early development. Formats and commands may change between minor versions without backward compatibility.
 
-`execspec` pairs a local Go CLI (`xspec`) with an agent skill that manages a private, git-ignored `spec/` directory next to your code. The binary makes no LLM or network calls; your coding agent reads and maintains the Markdown files while you steer decisions in chat.
+`execspec` pairs a local Go CLI (`xspec`) with three focused agent skills (`execspec`, `execspec-interview`, `execspec-sync`) that manage a private, git-ignored `spec/` directory next to your code. The binary makes no LLM or network calls; your coding agent maintains the living spec and ideas while you steer decisions in chat.
 
-AI coding sessions break down once a repo grows: agents lose constraints after context resets, edit code before checking boundaries, or leave scattered plans across chat threads. Heavy spec frameworks respond with multi-page templates people stop opening. `execspec` keeps the core spec short enough to read on every session start and moves control into chat.
+AI coding sessions break down once a repo grows: agents lose constraints after context resets, drift from system invariants, or jump into code before open questions are settled. `execspec` keeps a lean living system spec (`SYSTEM.md` for small repos, `system/` for large ones), splits open work into `raw` and `ready` ideas, and adapts communication to your configured knowledge level and language.
 
 - **Local-first single binary** — zero LLM calls, zero network access, instant Markdown management.
-- **Private `spec/` workspace** — git-ignored by default so your working specs stay out of repository noise.
-- **Bundled agent skill** — install globally or per-project for `claude`, `antigravity`, `agents`, or `all`.
+- **Private `spec/` workspace** — git-ignored by default so working specs stay out of repository noise.
+- **Three bundled skills** — `execspec`, `execspec-interview`, and `execspec-sync`, installed together for `claude`, `antigravity`, `agents`, or `all`.
+- **User settings, no onboarding survey** — set `level`, `lang`, and `spec_lang` once via `xspec config`.
 
 ## Screenshots
 
@@ -55,7 +56,7 @@ curl -fsSL https://raw.githubusercontent.com/exec-cmd/execspec/main/install.sh |
 irm https://raw.githubusercontent.com/exec-cmd/execspec/main/install.ps1 | iex
 ```
 
-The installer downloads `xspec` for your platform and asks whether to install the bundled skill globally. You can also run `xspec install global` or `xspec install project` anytime to pick agents (`claude`, `antigravity`, `agents`, or `all`).
+The installer downloads `xspec` for your platform and asks whether to install the bundled skills globally. You can also run `xspec install global` or `xspec install project` anytime to pick agents (`claude`, `antigravity`, `agents`, or `all`).
 
 ### Other methods
 
@@ -79,12 +80,10 @@ make build        # -> build/bin/xspec
 
 ### How you work with an agent
 
-You rarely touch `spec/` or `xspec` directly. Once the skill is installed, talk to your agent in chat:
-
-1. **Bootstrap.** On first run in a repo, the agent inspects the codebase, asks a few targeted questions, and drafts `SPEC.md` and `SYSTEM.md` for your confirmation.
-2. **Capture ideas.** Drop bugs, drift notes, or rough feature ideas in chat. Small, clear items are saved immediately; vague or risky ones go through a short interview first.
-3. **Approve before code.** Trivial one-sentence edits happen directly. Larger tasks become a numbered update linked to relevant ideas, and the agent posts a short plan (up to 10 lines) in chat before editing code.
-4. **Stay aligned.** When code contradicts `SYSTEM.md` or `SPEC.md`, the agent flags the drift in chat. Before closing an update, it updates `SYSTEM.md`, runs verification commands, archives the update and its linked ideas, and appends `HISTORY.md`.
+1. **Configure once.** Set your knowledge level and language with `xspec config set level expert` and `xspec config set lang en` (optional per-project override via `--local`).
+2. **Initialize & sync directly.** Invoke `execspec` in a repo to create `spec/` and generate `SYSTEM.md` (or `system/` on larger projects) directly from the code with no onboarding survey. Use `execspec-sync` anytime to align spec to code or audit code against spec.
+3. **Capture `raw` and `ready` ideas.** Save bugs, drift items, or feature ideas under `spec/ideas/`. Attach a `raw` idea to a prompt to run a structured `execspec-interview` (adapted to engineering, vibecoding, product/design, or research/ops) and promote it to `ready`.
+4. **Execute `ready` ideas.** Attach a `ready` idea to a prompt and the agent implements it directly, verifies `## Closing criteria`, updates `SYSTEM.md`/`system/`, and archives the idea via `xspec done <slug>`.
 
 ### What lives in `spec/`
 
@@ -92,16 +91,14 @@ You rarely touch `spec/` or `xspec` directly. Once the skill is installed, talk 
 
 ```text
 spec/
-  SPEC.md       # short constitution: Goal, Always, Ask first, Never, Stack, Glossary
-  SYSTEM.md     # living spec (1 to 2 screens): how the program works, invariants, boundaries
-  HISTORY.md    # completed updates, newest first
-  ideas/        # unnumbered open items: idea, bug, or drift
-  updates/      # numbered work batches (001-...) linked to open ideas
-  archive/      # closed updates and closed or dropped ideas
+  SYSTEM.md      # living spec (~1-2 screens) — grows into spec/system/ (INDEX.md + modules)
+  ideas/         # open items: <slug>.md (kind: idea|bug|drift, status: raw|ready)
+  archive/       # closed or dropped ideas
+  config.yaml    # optional project override for level, lang, spec_lang
 ```
 
 ## Documentation
 
-- [Usage](docs/user/usage.md): CLI commands, flags, and agent install paths
-- [Workflow](docs/user/workflow.md): file formats, constitution rules, interviews, drift, and updates
+- [Usage](docs/user/usage.md): CLI commands, flags, config keys, and agent install paths
+- [Workflow](docs/user/workflow.md): file formats, `SYSTEM.md` -> `system/`, `raw`/`ready` ideas, interviews, and sync
 - [Architecture](docs/dev/architecture.md): internals and package layout (see also [AGENTS.md](AGENTS.md))

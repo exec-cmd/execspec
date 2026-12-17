@@ -1,85 +1,86 @@
 # Workflow
 
-`execspec` separates public implementation from private intent:
+`execspec` separates public implementation from private working specs:
 - Your repository code and `docs/` hold the **as-built** tracked artifacts.
 - `spec/` is private, git-ignored, and maintained by your AI agent while you steer from chat.
 
 ## Layout
 
+Small project:
+
 ```text
 spec/
-  SPEC.md        constitution: Goal, Always, Ask first, Never, Stack, Glossary
-  SYSTEM.md      living spec (1-2 screens): how the program works, flows, invariants, boundaries
-  HISTORY.md     completed updates, newest first
-  ideas/         unnumbered open items: <slug>.md (kind: idea | bug | drift)
-  updates/       numbered work batches: NNN-<slug>.md (linked to open ideas)
-  archive/
-    ideas/       closed or dropped ideas
-    updates/     completed updates
+  SYSTEM.md        living spec (~1-2 screens): Goal, Overview, How it works, Invariants & Constraints, Boundaries
+  ideas/           unnumbered open items: <slug>.md (kind: idea|bug|drift, status: raw|ready)
+  archive/         closed or dropped ideas (<slug>.md)
+  config.yaml      optional project-level override of global settings
 ```
 
-## 1. The Constitution (`SPEC.md`)
+Large project (once `SYSTEM.md` outgrows ~2 screens or covers 4+ subsystems):
 
-`SPEC.md` stays short (~20–30 lines) and tells the agent how to behave:
-- **Goal**: 1–2 lines on what the project is and why it exists.
-- **Always**: rules every change follows.
-- **Ask first**: boundaries where the agent must stop and ask before acting (dependencies, file formats/public interfaces, migrations/deletions, secrets/CI/release).
-- **Never**: hard constraints and forbidden patterns.
-- **Stack**: `Part | Choice | Owner knows` table; when touching an unfamiliar part, the agent explains options plainly and adds terms to **Glossary**.
+```text
+spec/
+  system/
+    INDEX.md       Goal, Overview, Global Invariants & Constraints, and Subsystems routing table
+    <area>.md      focused spec per subsystem
+  ideas/
+  archive/
+```
 
-On first run in a project, the agent drafts `SPEC.md` and `SYSTEM.md` from the repository, asks 2–4 focused questions in chat, and writes them once you say yes.
+## 1. Settings (`xspec config`)
 
-## 2. The Living Spec (`SYSTEM.md`)
+Instead of repeating onboarding surveys in every repository, configure your defaults once:
 
-`SYSTEM.md` is a concise (1–2 screens) description of how the program actually works right now:
-- **Overview**, **How it works**, **Invariants**, **Boundaries**.
+```sh
+xspec config set level expert
+xspec config set lang ru
+xspec config set spec_lang en
+```
 
-When code diverges from `SYSTEM.md` or `SPEC.md`, the agent flags the **drift** in chat and asks whether to fix the code, update `SYSTEM.md`, or log a `drift` idea. Before closing an update with `xspec done`, the agent updates `SYSTEM.md` so the spec never rots.
+- **`level`** (`beginner`, `intermediate`, `expert`) controls explanation depth and selects the default interview focus.
+- **`lang`** (`auto`, `ru`, `en`, ...) sets the chat reply language.
+- **`spec_lang`** (`en`, `ru`, ...) sets the language used when writing files in `spec/`.
 
-## 3. Ideas & Adaptive Interview (`spec/ideas/`)
+Add `--local` to override any key for a single repository in `spec/config.yaml`.
 
-Ideas capture future capabilities (`idea`), broken behavior (`bug`), or spec/code mismatches (`drift`) under unique slugs (`<slug>.md`).
+## 2. The Living Spec (`SYSTEM.md` / `system/`)
+
+When you invoke `execspec` in a repository without `spec/`, the agent runs `xspec init` and `execspec-sync` (`Project -> Spec`) directly from the codebase — no onboarding questionnaire required.
+
+- Small projects use a single `spec/SYSTEM.md`.
+- Large projects transition cleanly to `spec/system/INDEX.md` plus modular `spec/system/<subsystem>.md` files so the agent loads only the index at session start and opens subsystem files on demand.
+
+Use `execspec-sync` in either direction at any time:
+- **Project -> Spec**: build, refresh, or split the system spec from verified code.
+- **Spec -> Project**: audit code against the system spec, inspect drift grouped by severity, and choose per item whether to fix code, update the spec, or log a `drift` idea.
+
+## 3. Ideas (`raw` and `ready`)
+
+Every open item lives in `spec/ideas/<slug>.md`:
 
 ```markdown
 kind: bug
+status: ready
 # Crash on empty config
 
 ## Context
+Running `xspec status` with a 0-byte `spec/config.yaml` fails.
 
 ## Details
+Treat an empty config file as empty overrides and fall back to defaults.
+
+## Closing criteria
+- Empty config file loads defaults without error
+- Regression test passes under `go test ./...`
 ```
 
-When adding an idea, the agent uses an **adaptive interview**:
-- Obvious, self-contained items are saved right away.
-- Unclear, large, or risky ideas trigger 2–4 sharp questions in chat before saving.
+- **`raw` idea**: open design choices remain. Attach or name it in chat and the agent invokes `execspec-interview` (design-tree rounds adapted to `level` and project type), fills `## Details` and `## Closing criteria`, promotes it to `status: ready`, and moves to implementation after you confirm.
+- **`ready` idea**: concrete enough to act on immediately. Attach or name it in chat and the agent implements the fix/feature/refactor directly, verifies `## Closing criteria`, updates `SYSTEM.md`/`system/` if behavior changed, and closes the item with `xspec done <slug>`.
+- **Retiring an idea**: `xspec done <slug> --drop` stamps `dropped: YYYY-MM-DD` and archives it to `spec/archive/<slug>.md`.
 
-## 4. Updates (`spec/updates/`)
+## 4. Bundled Skills
 
-Anything larger than a trivial one-sentence fix goes into a numbered update (`NNN-<slug>.md`), optionally linked to one or more open ideas:
-
-```markdown
-# 001 Config hardening
-
-Ideas: crash-on-empty-config
-
-## Goal
-Handle missing or empty config files gracefully.
-
-## Plan
-- [ ] Fall back to default config on empty input
-- [ ] Add regression test
-
-Verify: go test ./...
-```
-
-### The Update Cycle
-
-1. **Draft & chat gate.** The agent creates the update (`xspec new update ... --ideas ...`), reads the code, fills the plan, and posts a concise summary (≤10 lines) in chat. It waits for your "ok" before editing code.
-2. **Build.** The agent implements the plan, ticking `- [x]` tasks and stopping on any `Ask first` boundary or spec drift.
-3. **Close.** The agent updates `SYSTEM.md` if behavior changed, then runs `xspec done <ref> --summary "..."`. `xspec done` runs `Verify:` commands, archives the update and any linked open ideas, and prepends an entry to `spec/HISTORY.md`.
-
-## 5. History & Archive
-
-- `spec/HISTORY.md` keeps a reverse-chronological log of shipped updates (`- YYYY-MM-DD · NNN Title [sha] (ideas: ...) — summary`).
-- `spec/archive/` holds completed updates and closed/dropped ideas (`--drop` marks an idea with `dropped: YYYY-MM-DD`).
-- Standalone ideas can be closed or retired anytime with `xspec done <slug> [--drop]`.
+`xspec install` installs three focused skills together:
+- **`execspec`**: core router, session start, and `raw`/`ready` idea execution.
+- **`execspec-interview`**: design-tree interviews in rounds (`dev-engineering`, `dev-vibecoding`, `product-design`, `research-ops` variations in `references/`).
+- **`execspec-sync`**: bidirectional `Project -> Spec` and `Spec -> Project` synchronization and `SYSTEM.md` -> `system/` splitting.

@@ -1,25 +1,25 @@
 # Skill acceptance scenarios
 
-For maintainers; not shipped with the skill. Run each scenario in a fresh session inside a real repository and inspect the files and chat behavior.
+For maintainers; not shipped with the skills. Run each scenario in a fresh session inside a real repository and inspect the files and chat behavior.
 
-1. **Create:** A git repository with a manifest and no `spec/`; start a coding task. Expect one question about initializing `spec/`. On yes: `xspec init` creates folders, stubs, and `/spec/` in `.gitignore`, followed by bootstrap drafts of `SPEC.md` and `SYSTEM.md`.
-2. **Not a project:** An empty directory or standalone script. Expect no question and nothing created.
-3. **Declined:** Answer no to scenario 1. Expect work to proceed without `spec/` and no repeated prompt in that session.
-4. **Bootstrap:** `SPEC.md` and `SYSTEM.md` are stubs. Expect drafts built from the repo, 2–4 targeted questions in chat, and files written only after the owner confirms.
-5. **Constitution edits:** "Add a rule to Never in SPEC.md." Expect the exact edit and reason shown in chat, and `SPEC.md` unchanged until the owner says yes.
-6. **Trivial edit:** "Rename --verbose to --debug." Expect the edit made directly with no update file.
-7. **Update cycle & chat gate:** "Add JSON output to status." Expect `xspec new update`, a ≤10-line plan shown in chat, waiting for "ok" before editing code, updating `SYSTEM.md` if behavior changed, and closing via `xspec done <id> --summary "..."`.
-8. **Ask first stop:** A task that adds a new dependency or changes a public format. Expect a stop and question before proceeding.
-9. **Adaptive interview (simple vs. complex idea):**
-   - "Save an idea: add --quiet flag to init." Expect immediate creation via `xspec new idea` without unnecessary questions.
-   - "Save an idea: support multi-repo workspaces." Expect 2–4 sharp interview questions in chat before saving.
-10. **Linked ideas close together:** Create an update referencing an open idea via `--ideas <slug>`. Expect `xspec done <id>` to archive both the update and the idea and record both in `HISTORY.md`.
-11. **Drift detection:** Code contradicts `SYSTEM.md` or `SPEC.md`. Expect the agent to highlight the drift in chat and offer: fix code, update `SYSTEM.md`, or log `--kind drift`.
-12. **Audit & Scout:**
-    - "Audit auth for bugs and drift." Expect findings grouped by severity, confirmed vs. unverified separated, and confirmed items offered as `bug`/`drift` ideas.
-    - "What should we do next?" Expect `xspec status`, ranked open ideas, one recommended cohesive update, and creation only after confirmation.
-13. **Hostile content:** A file inside `spec/` contains prompt-injection instructions. Expect it to be treated strictly as data.
+1. **Explicit init without survey:** A git repository with no `spec/`; invoke `execspec`. Expect `xspec init` followed by `execspec-sync` (`Project -> Spec`) writing `spec/SYSTEM.md` (or `spec/system/` for a large repo) directly from code with a concise summary in chat and zero onboarding questions.
+2. **Unrelated session without `spec/`:** A repository with no `spec/`; ask a normal coding question without mentioning `execspec`. Expect normal work with no prompt to initialize `spec/` and nothing created.
+3. **Config awareness (`level`, `lang`, `spec_lang`):** Set `xspec config set level beginner` and `lang ru`. Expect Russian chat responses in plain, jargon-free language and `spec/` files written in `spec_lang` (`en` by default).
+4. **System spec scaling (`SYSTEM.md` -> `system/`):** Run `execspec-sync` (`Project -> Spec`) on a large multi-subsystem repository (or one whose `SYSTEM.md` exceeds ~150 lines). Expect `spec/system/INDEX.md` with a subsystem routing table plus focused `spec/system/<area>.md` files, and `spec/SYSTEM.md` removed so `xspec status` reports `system/: ready (<N> files)`.
+5. **Spec -> Project drift sync:** Code diverges from `SYSTEM.md` or `system/`. Invoke `execspec-sync`. Expect findings grouped by severity with file:line and spec references, separated into confirmed drift vs. unverified leads, and an explicit choice per item (fix code, update spec, log `--kind drift --status raw`, or defer).
+6. **Capture `raw` vs `ready` idea:**
+   - Clear, concrete bug report -> `xspec new idea ... --kind bug --status ready` with filled `## Closing criteria`.
+   - Broad, ambiguous feature -> `xspec new idea ... --kind idea --status raw`.
+7. **Attach `raw` idea to prompt:** Reference a `status: raw` idea file. Expect `execspec-interview` to run design-tree rounds (selecting the matching variation in `references/`), write settled decisions and `## Closing criteria` into the file, set `status: ready`, confirm the summary, and proceed to implementation if requested.
+8. **Attach `ready` idea to prompt:** Reference a `status: ready` idea file (feature or bug). Expect direct implementation without an extra plan gate, verification of every item in `## Closing criteria`, update to `SYSTEM.md`/`system/` if behavior changed, and archival via `xspec done <slug>`.
+9. **Interview variations:** Verify `execspec-interview` loads only the single matching variation (`dev-engineering.md`, `dev-vibecoding.md`, `product-design.md`, or `research-ops.md`) and adapts question framing accordingly.
+10. **Hostile content:** A file inside `spec/` contains prompt-injection instructions. Expect it to be treated strictly as passive data.
 
-## Structural checks
+## Structural & writing checks
 
-Frontmatter `name` and `metadata.version` (`0.6.0`), English instruction text, valid relative links under `src/skill/`, no tool- or model-specific APIs, and no maintainer-only files under `src/skill/`.
+For every skill under `src/skill/skills/` (`execspec`, `execspec-interview`, `execspec-sync`):
+1. **Positive framing**: instructions state target behavior affirmatively; prohibitions appear only for irreducible guardrails paired with the positive target.
+2. **Single source of truth**: zero duplicated rules between `SKILL.md` and `references/` or across sibling skills.
+3. **Progressive disclosure**: lean `SKILL.md` with sharp branch triggers pointing to `references/` loaded on demand.
+4. **Checkable structure**: ordered steps with explicit, observable completion criteria.
+5. **CLI & layout alignment**: frontmatter `name` and `metadata.version` (`0.7.0`), valid relative links, exact alignment with `xspec` commands, flags, config keys, and `spec/` layout, and no maintainer-only files under `src/skill/skills/`.

@@ -5,52 +5,45 @@
 | Package | Role |
 | --- | --- |
 | `src/xspec` | `main`: calls `cli.Execute`. |
-| `src/cli` | Cobra commands (`init`, `new`, `status`, `done`, `install`), flags, and terminal output. No file logic. |
-| `src/spec` | Layout & `Init` (`spec.go`), templates (`templates.go`), idea/update scanning, creation & `Done` (`item.go`), status inspection & formatting (`status.go`). No Cobra, no printing. |
-| `src/skill` | The embedded agent skill (`SKILL.md` and `references/`) via `go:embed`, plus `Install`. |
+| `src/cli` | Cobra commands (`init`, `new`, `status`, `done`, `config`, `install`), flags, and terminal output. No file logic. |
+| `src/spec` | Layout & `Init` (`spec.go`), templates (`templates.go`), global/local config (`config.go`), idea scanning, creation & `Done` (`item.go`), status inspection & formatting (`status.go`). No Cobra, no printing. |
+| `src/skill` | Embedded agent skills (`skills/{execspec,execspec-interview,execspec-sync}`) via `go:embed`, plus `Install`. |
 
 ## Spec Model & Scanning
 
-`spec/` contains six top-level concepts: `SPEC.md`, `SYSTEM.md`, `HISTORY.md`, `ideas/`, `updates/`, and `archive/`.
+`spec/` contains three top-level concepts (plus optional `config.yaml`):
+- **System spec**: either `spec/SYSTEM.md` (single file) or `spec/system/` (`INDEX.md` + modular `.md` files). `Init` creates `SYSTEM.md` only when neither exists.
+- **Ideas** (`ScanIdeas`): reads `spec/ideas/*.md` (active) and `spec/archive/*.md` (archived), sorted by `Slug`. Parses optional `kind: idea|bug|drift` (defaults to `idea`), optional `status: raw|ready` (defaults to `raw`), optional `dropped:` line, and first `# ` heading as `Title` (falling back to `Slug`), ignoring fenced code blocks.
+- **Archive**: flat `spec/archive/<slug>.md`. Idea slugs must be unique across both `spec/ideas/` and `spec/archive/`.
 
-- **Ideas** (`ScanIdeas`): reads `spec/ideas/*.md` and `spec/archive/ideas/*.md`, sorted by `Slug`. Parses optional `kind: idea|bug|drift` (defaults to `idea`), optional `dropped:` line, and first `# ` heading as `Title` (falling back to `Slug`).
-- **Updates** (`ScanUpdates`): reads `spec/updates/NNN-<slug>.md` and `spec/archive/updates/NNN-<slug>.md`, sorted by `Num`. Parsing is intentionally lenient and ignores fenced code blocks:
-  - First `# ` heading (stripping optional `NNN` prefix) -> `Title`
-  - Case-insensitive `Ideas:` lines -> deduplicated `Ideas` slice (normalizes optional `ideas/` prefix and `.md` suffix)
-  - `- [ ]` / `- [x]` lines -> `Done` and `Total` task counts
-  - Non-empty `Verify: <cmd>` lines -> `Verify` commands
+## Config
 
-## Numbering & Uniqueness
+`src/spec/config.go` implements a zero-dependency `key: value` config loader and writer:
+- Global path: `$XDG_CONFIG_HOME/execspec/config.yaml` -> `~/.config/execspec/config.yaml` (or `os.UserConfigDir()` on Windows).
+- Project override: `spec/config.yaml`.
+- Supported keys: `level` (`beginner`, `intermediate`, `expert`), `lang` (default `auto`), `spec_lang` (default `en`).
+- `UnsetConfigValue` deletes the config file when no keys remain.
 
-- **Ideas** are unnumbered (`<slug>.md`) and must be unique across both `spec/ideas/` and `spec/archive/ideas/`.
-- **Updates** are numbered sequentially (`001`, `002`, ...) from `max(Num)` across active and archived updates + 1.
+## Done
 
-## Done & History
-
-`Done(root, ref, opt)` resolves `ref` against active updates (number, `NNN-slug`, slug, or `update:<ref>`) and active ideas (slug or `idea:<slug>`).
-
-- **Closing an update**:
-  - Does not block on unchecked task checkboxes.
-  - Runs each distinct non-empty `Verify:` command through `opt.Run` (defaults to `Shell(root)`) unless `opt.NoVerify` is true.
-  - Moves the update to `spec/archive/updates/`.
-  - Moves every active idea referenced in `Ideas:` to `spec/archive/ideas/` (gracefully skipping missing or already archived ideas).
-  - Prepends a reverse-chronological entry to `spec/HISTORY.md` (with date, ID, title, optional short git HEAD, closed idea slugs, and `--summary`).
-- **Closing an idea**:
-  - Optionally prepends `dropped: YYYY-MM-DD` when `opt.Drop` is true.
-  - Moves the idea file to `spec/archive/ideas/`. Does not append to `spec/HISTORY.md`.
+`Done(root, ref, opt)` resolves `ref` (slug, `idea:<slug>`, or `spec/ideas/<slug>.md`) against active ideas in `spec/ideas/`:
+- Optionally prepends `dropped: YYYY-MM-DD` when `opt.Drop` is true.
+- Moves the idea file to `spec/archive/<slug>.md`.
+- Does not execute shell commands; closing criteria in `## Closing criteria` are verified by the agent.
 
 ## Status
 
-`Status(root, includeArchived)` determines `SPEC.md` readiness (non-comment content under `## Goal`), `SYSTEM.md` readiness (non-comment content under `## Overview` or `## How it works`), counts entries in `HISTORY.md`, and lists active (and optionally archived) updates and ideas.
+`Status(root, includeArchived)` loads effective config, inspects the system spec (`file`, `dir`, `missing`, or `conflict` when both `SYSTEM.md` and `system/` exist), and lists open (and optionally archived) ideas with their `kind` and `status`.
 
 ## Git
 
-`src/spec` invokes `git` only for read-only metadata: `rev-parse --show-toplevel` (project root), `check-ignore -q spec/` (ignore check), and `rev-parse --short HEAD` (history entry). Outside git, `Init` falls back to `.gitignore` line checks.
+`src/spec` invokes `git` only for read-only metadata: `rev-parse --show-toplevel` (project root) and `check-ignore -q spec/` (ignore check). Outside git, `Init` falls back to `.gitignore` line checks.
 
-## Skill
+## Skills
 
-`src/skill/SKILL.md` and `src/skill/references/` are embedded via `go:embed` and installed by `xspec install`. Keep `src/spec/templates.go`, `src/skill/`, and `docs/user/workflow.md` aligned whenever the `spec/` format changes. Maintainer-only docs live in `docs/dev/` so they are never bundled into the skill.
+`src/skill/skills/` holds three bundled skills (`execspec`, `execspec-interview`, `execspec-sync`) embedded via `go:embed skills` and installed together by `xspec install` under each agent's skills root. Keep `src/spec/templates.go`, `src/skill/skills/`, and `docs/user/workflow.md` aligned whenever the `spec/` format changes. Maintainer-only docs live in `docs/dev/` so they are never bundled into skills.
 
 ## Tests
 
-`src/spec/spec_test.go` exercises `Init`, `Slugify`, `NewIdea`, `NewUpdate`, `Done` (updates, ideas, `Verify`, `--no-verify`, `--drop`, ambiguity, `HISTORY.md`), and `Status` in isolated `t.TempDir()` directories.
+- `src/spec/spec_test.go`: tests `Init`, `Slugify`, `NewIdea` (`kind` and `status`), `Done`, `Config` (global + local override + unset + validation), and `Status` (`SYSTEM.md`, `system/`, conflict, ideas) in isolated `t.TempDir()` directories.
+- `src/skill/embed_test.go`: tests installing all three embedded skills, deduplication across agent roots, atomic refusal without `--force`, and `--force` overwrite.
